@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Chemical Analysis Workstation
 
 A Batman-inspired desktop compound explorer built with PySide6, RDKit, and PubChemPy.
@@ -47,3 +48,7 @@ python tools/capture_screenshot.py
 ```
 
 This writes `docs/images/workstation.png` using a local example.
+=======
+# Batman-s-Chemical-Analysis-Workstation.
+A Batman-inspired chemical analysis workstation built with Python, PySide6, and RDKit, featuring interactive 3D molecular visualization, PubChem integration, molecular descriptors, and compound comparison.
+>>>>>>> origin/main
