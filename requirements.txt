@@ -1,0 +1,4 @@
+rdkit
+pubchempy
+numpy
+PySide6
