@@ -28,6 +28,12 @@ class MoleculeViewer(QWidget):
         self.update()
 
     def set_molecule(self, model):
+        if model is None:
+            self.positions = None
+            self.atoms = []
+            self.bonds = []
+            self.reset_view()
+            return
         positions = model.GetConformer().GetPositions()
         self.positions = positions - positions.mean(axis=0)
         self.atoms = [a.GetAtomicNum() for a in model.GetAtoms()]

@@ -2,9 +2,11 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QDialog, QGridLayout, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
+
+from qt_viewer import MoleculeViewer
 
 
 def format_value(value):
@@ -59,7 +61,7 @@ class ComparisonDialog(QDialog):
     def __init__(self, worker_factory, initial_name="", parent=None):
         super().__init__(parent)
         self.setWindowTitle("Compound comparison")
-        self.resize(780, 520)
+        self.resize(980, 800)
         self.worker_factory = worker_factory
         self.worker = None
         self.results = []
@@ -80,15 +82,64 @@ class ComparisonDialog(QDialog):
         layout.addLayout(inputs)
         self.compare = QPushButton("Compare compounds")
         self.compare.clicked.connect(self.start_comparison)
-        layout.addWidget(self.compare)
+        actions = QHBoxLayout()
+        actions.addWidget(self.compare)
+        self.reset = QPushButton("Reset both views")
+        self.reset.clicked.connect(self.reset_views)
+        self.reset.setEnabled(False)
+        actions.addWidget(self.reset)
+        actions.addStretch()
+        actions.addWidget(QLabel("Drag to rotate  |  Scroll to zoom"))
+        layout.addLayout(actions)
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        models = QWidget()
+        pair = QHBoxLayout(models)
+        pair.setContentsMargins(0, 0, 0, 0)
+        self.viewers = [MoleculeViewer(), MoleculeViewer()]
+        self.labels = []
+        for side, viewer in zip("AB", self.viewers):
+            column = QVBoxLayout()
+            label = QLabel(f"Compound {side}")
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setObjectName("panelTitle")
+            self.labels.append(label)
+            column.addWidget(label)
+            column.addWidget(viewer, 1)
+            pair.addLayout(column, 1)
+        splitter.addWidget(models)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Property", "Compound A", "Compound B", "B - A"])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        layout.addWidget(self.table, 1)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setMinimumHeight(130)
+        splitter.addWidget(self.table)
+        splitter.setChildrenCollapsible(False)
+        splitter.setSizes([350, 300])
+        layout.addWidget(splitter, 1)
+        self.first.textChanged.connect(lambda: self.invalidate(0))
+        self.second.textChanged.connect(lambda: self.invalidate(1))
         self.status = QLabel("Enter two compound names to compare calculated descriptors.")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
+
+    def reset_views(self):
+        for viewer in self.viewers:
+            viewer.reset_view()
+
+    def invalidate(self, index):
+        if self.worker is not None or len(self.results) <= index:
+            return
+        del self.results[index:]
+        for i in range(index, 2):
+            self.viewers[i].set_molecule(None)
+            self.labels[i].setText("Compound " + "AB"[i])
+        self.table.setRowCount(0)
+        self.table.setHorizontalHeaderLabels(["Property", "Compound A", "Compound B", "B - A"])
+        self.reset.setEnabled(bool(self.results))
+        self.compare.setText("Compare compounds")
+        self.status.setText("Enter both names and compare to update the results.")
 
     def start_comparison(self):
         if self.worker is not None:
@@ -97,8 +148,8 @@ class ComparisonDialog(QDialog):
         if not all(self.names):
             self.status.setText("Enter both compound names.")
             return
-        self.results = []
-        self.table.setRowCount(0)
+        if len(self.results) == 2:
+            self.invalidate(0)
         self.compare.setEnabled(False)
         self.first.setEnabled(False)
         self.second.setEnabled(False)
@@ -108,22 +159,33 @@ class ComparisonDialog(QDialog):
         name = self.names[len(self.results)]
         self.status.setText(f"Analyzing {name}...")
         self.worker = self.worker_factory(name, self)
-        self.worker.completed.connect(self.results.append)
+        self.lookup_failed = False
+        self.worker.completed.connect(self.receive_result)
         self.worker.failed.connect(self.comparison_failed)
         self.worker.finished.connect(self.worker_finished)
         self.worker.start()
 
+    def receive_result(self, result):
+        index = len(self.results)
+        self.results.append(result)
+        self.labels[index].setText(f"{'AB'[index]}  /  {self.names[index]}   |   CID {result[0]}")
+        self.viewers[index].set_molecule(result[3])
+        self.reset.setEnabled(True)
+
     def comparison_failed(self, message):
-        self.status.setText(f"Comparison failed: {message}")
-        self.results = []
+        self.lookup_failed = True
+        self.status.setText(f"Compound {'AB'[len(self.results)]} failed: {message}")
+        if self.results:
+            self.compare.setText("Retry compound B")
 
     def worker_finished(self):
         self.worker.deleteLater()
         self.worker = None
-        if len(self.results) == 1:
+        if len(self.results) == 1 and not self.lookup_failed:
             self.run_next()
             return
         if len(self.results) == 2:
+            self.compare.setText("Compare compounds")
             self.populate_table()
             self.status.setText("Comparison complete. Numeric differences are B minus A.")
         self.compare.setEnabled(True)
@@ -140,7 +202,6 @@ class ComparisonDialog(QDialog):
             delta = f"{right - left:+.2f}" if isinstance(left, (int, float)) and isinstance(right, (int, float)) and key != "PubChem CID" else "-"
             for col, value in enumerate((key, format_value(left), format_value(right), delta)):
                 self.table.setItem(row, col, QTableWidgetItem(value))
-        self.table.resizeColumnsToContents()
 
     def reject(self):
         if self.worker is not None:

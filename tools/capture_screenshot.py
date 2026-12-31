@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication
 
 from chemistry import calculate_descriptors, molecule_from_smiles
 from main import Workstation
+from instrument_panel import ComparisonDialog
 from viewer3d import generate_conformer
 
 
@@ -38,6 +39,19 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     if not window.grab().save(str(output)):
         raise OSError(f"Could not save screenshot to {output}")
+    dialog = ComparisonDialog(None, "caffeine", window)
+    dialog.second.setText("aspirin")
+    dialog.names = ["caffeine", "aspirin"]
+    for cid, smiles in [(2519, "CN1C(=O)N(C)c2ncn(C)c2C1=O"), (2244, "CC(=O)Oc1ccccc1C(=O)O")]:
+        mol = molecule_from_smiles(smiles)
+        dialog.receive_result((cid, smiles, calculate_descriptors(mol), generate_conformer(mol)))
+    dialog.populate_table()
+    dialog.status.setText("Local examples. Numeric differences are B minus A.")
+    dialog.show()
+    app.processEvents()
+    if not dialog.grab().save(str(output.with_name("comparison.png"))):
+        raise OSError("Could not save comparison screenshot")
+    dialog.close()
     window.close()
 
 
