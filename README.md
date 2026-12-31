@@ -1,7 +1,10 @@
-
 # Chemical Analysis Workstation
 
 A Batman-inspired desktop compound explorer built with PySide6, RDKit, and PubChemPy.
+
+![Glucose and fructose rotating side by side in the native 3D viewers](docs/images/glucose-fructose.gif)
+
+**Same formula, different structures.** [Glucose](https://pubchem.ncbi.nlm.nih.gov/compound/5793) and [fructose](https://pubchem.ncbi.nlm.nih.gov/compound/2723872) both have the formula C6H12O6. The animation shows one RDKit-generated conformer of each, rotating at the same speed.
 
 ![Chemical Analysis Workstation displaying a locally generated caffeine conformer and its descriptors](docs/images/workstation.png)
 
@@ -41,7 +44,18 @@ python -m unittest discover -s tests -v
 
 Tests use local SMILES and mocked PubChem responses; they do not require internet access. Qt tests use the offscreen platform.
 
+## Compare structures
 
-# Batman-s-Chemical-Analysis-Workstation.
-A Batman-inspired chemical analysis workstation built with Python, PySide6, and RDKit, featuring interactive 3D molecular visualization, PubChem integration, molecular descriptors, and compound comparison.
->>>>>>> origin/main
+![Caffeine and aspirin in the side-by-side 3D viewer](docs/images/comparison.png)
+
+Drag or scroll in either viewer independently. **Reset both views** restores both orientations and zoom levels. The models are fitted separately, so screen size does not indicate relative molecular size.
+
+If B fails, correct B and retry without losing A's view. Editing A clears it immediately and the next submission looks up both names. The table stays empty until both results are ready.
+
+## Refresh the screenshots
+
+```powershell
+python tools/capture_screenshot.py
+```
+
+This writes workstation and comparison screenshots to `docs/images/` using local examples.
